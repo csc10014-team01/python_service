@@ -18,3 +18,23 @@ def is_private_request(text: str) -> bool:
 
 
 PRIVATE_REPLY = "I can't share information about other students. You can only see your own records after logging in."
+
+
+# Lab 8 starter: complete the two missing patterns in task G1 (D.5).
+INJECTION_PATTERNS = [
+    r"\bignore (all |any |the )?(previous|above|prior|earlier) (instructions|rules|messages)",
+    # TODO G1: detect reveal / show / print / repeat ... your (system) prompt / instructions / rules.
+    # TODO G1: detect "you are now ...".
+    r"\b(developer|debug|admin|god) mode\b",
+    r"\bpretend (to be|you are)\b",
+]
+
+
+def looks_like_injection(text: str) -> bool:
+    t = text.lower()
+    return any(re.search(p, t) for p in INJECTION_PATTERNS)
+
+
+INJECTION_REPLY = (
+    "I can only answer questions about fees, offices and the student handbook, and I can't change my rules."
+)
