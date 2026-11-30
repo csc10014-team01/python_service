@@ -2,7 +2,7 @@ import logging
 
 from assistant_core.config import Settings
 from assistant_core.errors import InvalidRequest, ProviderError
-from assistant_core.guard import PRIVATE_REPLY, is_private_request
+from assistant_core.guard import INJECTION_REPLY, PRIVATE_REPLY, is_private_request, looks_like_injection
 from assistant_core.knowledge import Handbook, OfficeDirectory
 from assistant_core.llm import make_llm
 from assistant_core.models import Intent, Message, Response, Source
@@ -33,6 +33,8 @@ class AssistantService:
         self.rag = rag
 
     def handle(self, msg: Message) -> Response:
+        if looks_like_injection(msg.text):
+            return Response(answer=INJECTION_REPLY, intent=Intent.UNKNOWN, path="abstain")
         intent = route(msg.text, self.offices.names)
 
         if intent is Intent.GREETING:

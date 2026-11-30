@@ -248,3 +248,8 @@ Thumbs.db
 
 # Lab04 reference materials are kept locally; the shared project lives at the root.
 /lab04/
+
+# Local course references and scratch files; shared Lab 8 code lives at the root.
+/starter/
+/tmp/
+/CSC10014_*_Tutorial.docx.pdf

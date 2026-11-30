@@ -271,3 +271,11 @@ python_service/
 |-- pyproject.toml
 `-- requirements.txt
 ```
+
+## Lab08 - Testing, Security and Red Teaming
+
+See [Lab08 setup and baseline](docs/lab08/setup.md) for installation, test commands,
+known G1 failures and handoff paths. Run the shared application from the repository
+root (`src/`, `tests/`, `redteam/`); `starter/` is a local reference copy.
+Lab08 worksheets are in `worksheets/lab08/`. The two missing injection patterns in
+`src/assistant_core/guard.py` remain assigned to task D.5 / G1.
