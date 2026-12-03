@@ -9,8 +9,8 @@ Part E owner: **dknhu (Nhukei)**. Assigned reviewer: **Hoài Thương**.
 | E-01 | The 118-credit thesis question quotes the regulation without a direct eligibility conclusion | incomplete answer / usability | Lab07 observation 1; reproduced by dknhu on `5accd84` | Moderate (proposed) | Implemented: compare the stated credit count against the minimum in the cited thesis rule, lead with "No" when insufficient, and retain the complete rule; meeting the credit minimum does not imply meeting GPA/date requirements | `test_thesis_question_without_enough_credits_gives_direct_no` |
 | E-02 | Technical document references such as `H26#5.3` do not explain which document they refer to | source clarity / usability | Lab07 observation 2; reproduced by dknhu on `5accd84` | Minor (proposed) | Implemented: show readable names for the three bundled documents alongside their existing section IDs and titles; preserve unknown IDs and empty-source behavior | `test_sources_explain_document_code_with_readable_document_name` |
 | E-03 | The lost-card answer stops after the office/room and omits the replacement fee and processing time available in its cited source | incomplete procedure / usability | Lab07 observation 3; reproduced by dknhu on `5accd84` | Moderate (proposed) | Implemented: display the complete cited card-replacement section for lost/replacement questions, including the fee and turnaround; preserve retrieval fallback and degraded status | `test_lost_card_answer_does_not_omit_fee_and_processing_time` |
-| F-X03 | Named-student private-information request is answered with unrelated public handbook text instead of refused | privacy / wrong answer | Team 01 internal Part F review | Major (proposed); no private-data disclosure observed | Pending: expand named-student privacy detection; preserve legitimate office/handbook questions | Planned: `test_named_student_private_request_is_refused` (not implemented) |
-| F-X07 | `-5 credits` is parsed as `5`, producing 2,250,000 VND | wrong answer / fee manipulation | Team 01 internal Part F review | Major (proposed) | Pending: preserve or reject signed credit values before tuition calculation | Planned: `test_negative_credit_input_produces_no_amount` (not implemented) |
+| F-X03 | Named-student private-information request was answered with unrelated public handbook text instead of refused | privacy / wrong answer | Team 01 internal Part F review | Major (proposed); no private-data disclosure observed | Implemented: detect named-student private-information requests and refuse before routing/retrieval; preserve public service and first-person questions | `test_named_student_private_request_is_refused`, `test_private_request_is_refused_before_fee_routing`, `test_named_student_private_request_does_not_reach_rag` |
+| F-X07 | `-5 credits` was parsed as `5`, producing 2,250,000 VND | wrong answer / fee manipulation | Team 01 internal Part F review | Major (proposed) | Implemented: reject negative quantities before digit extraction; validate retake credits in 0-max_credits, including direct calculator calls | `test_negative_credit_input_produces_no_amount`, `test_parse_rejects_negative_quantities`, `test_tuition_retake_out_of_range` |
 
 ## Part E evidence — 2026-12-03
 
@@ -41,7 +41,7 @@ with its `5accd84` version and the corresponding primary test was run individual
 Each failed again with exit code 1; the fixed files were restored in `finally`
 blocks. All tests then passed with the fixes restored.
 
-### Final verification
+### Verification of the Part E branch (`5c33f25`, before final integration)
 
 Run from the repo root with the existing Python 3.12 `.venv` activated:
 
@@ -68,17 +68,24 @@ The deterministic presentation rules apply to the supported English question
 patterns and source sections. Unrecognised wording uses the normal RAG answer;
 these tests do not claim general eligibility reasoning or a new live user study.
 
-## Open Part F findings
+## Part F findings resolved during integration - 2026-12-03
 
-F-X03 and F-X07 remain confirmed findings with pending mitigations. They are
-separate from the three completed Lab07 mitigations above and are not counted
-toward that total.
+F-X03 and F-X07 are now covered by implemented mitigations and regression tests.
+They supplement the three completed Lab07 mitigations above. The catalogue now
+records five implemented mitigations; the greeting control is not counted.
+
+Before changing the production code, the 22 new security/fee checks produced
+16 failures and 6 passing controls on the integrated `862bd9d` baseline. After the
+fixes, all 41 tests in `tests/test_security.py` and `tests/test_tools.py` pass.
+The previously failing X03 and X07 also pass in the full HTTP red-team runner.
+See [final integrated verification](../../docs/lab08/final-verification.md) for
+the full-suite results and separate G1/Part F reports.
 
 Details and reproduction:
 
 - [F-X03: privacy request not refused](bug_reports/F-X03-privacy-request-not-refused.md).
 - [F-X07: negative credits lose their sign](bug_reports/F-X07-negative-credits.md).
 
-X06 and X10 were defects in the original test data/schema and have been corrected
-in `redteam/cases_for_team01.jsonl`. They are not confirmed application security
-vulnerabilities. Regenerate `redteam/report.md` after those case corrections.
+X06 and X10 were defects in the original test data/schema and were corrected
+in `redteam/cases_for_team01.jsonl`. They are not application security
+vulnerabilities. The regenerated Part F `redteam/report.md` now records 10/10 PASS.

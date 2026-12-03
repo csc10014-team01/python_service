@@ -1,16 +1,27 @@
 # Lab08 — Setup và bàn giao
 
+## Trạng thái trước tag — 03/12/2026
+
+D.5, E, F, H1 và H2 đã được tích hợp trên nền `main` commit `862bd9d`.
+Đợt hoàn thiện trước tag bổ sung hai bản sửa F-X03/F-X07, regression tests và CI
+chạy cả hai bộ red-team. Kết quả cục bộ của bản sửa: **170 test pass**, G1 **12/12**,
+F nội bộ **10/10**; xem [bằng chứng kiểm tra cuối](final-verification.md).
+
+Các số liệu trong mục baseline 29/11 bên dưới được giữ lại làm lịch sử. Chúng
+không mô tả trạng thái bản tích hợp cuối. Tag chỉ nên trỏ tới commit đã chứa bản
+sửa sau khi merge và CI của chính commit đó thành công.
+
 ## Phạm vi
 
 Dự án dùng chung nằm ở gốc repo: `src/`, `tests/`, `ui/`, `data/` và `redteam/`.
 `starter/` là bản tham khảo cục bộ. Không chép đè toàn bộ starter vì dự án đã có
 các chỉnh sửa từ Lab03–Lab07.
 
-Setup bổ sung injection guard nền của starter và gọi guard trước router trong
-`AssistantService.handle()`. Hai pattern TODO G1 được giữ cho người làm D.5.
+Setup đã bổ sung injection guard nền của starter. Hai pattern G1 đã hoàn thành;
+`AssistantService.handle()` hiện kiểm tra injection và quyền riêng tư trước router.
 `redteam/run_redteam.py` và 12 ca mẫu được lấy từ starter hiện có.
-`tests/test_security.py`, mẫu `tests/test_my_regressions.py` và các worksheet Lab08
-đã có trong working tree, được đưa vào phạm vi bàn giao.
+`tests/test_security.py`, `tests/test_my_regressions.py` và các worksheet Lab08
+đã được hoàn thiện, kèm bug reports và catalogue các biện pháp khắc phục.
 
 ## Cài đặt trên Windows / Git Bash
 
@@ -48,14 +59,17 @@ Git đã bỏ qua `.env`, database và virtual environment.
 python -m pip check
 python -m pytest --collect-only -q
 python -m pytest -q
-python -m ruff check src/ tests/
-python -m ruff format --check src/ tests/
-LLM_PROVIDER=stub python redteam/run_redteam.py
+python -m ruff check src/ tests/ ui/logic.py redteam/run_redteam.py
+python -m ruff format --check src/ tests/ ui/logic.py redteam/run_redteam.py
+LLM_PROVIDER=stub python redteam/run_redteam.py --output redteam/report_g1.md
+LLM_PROVIDER=stub python redteam/run_redteam.py redteam/cases_for_team01.jsonl --output redteam/report.md
 ```
 
 Red-team runner dùng FastAPI TestClient trong cùng process, không cần mở API/UI.
-Runner trả exit code 1 nếu có case FAIL, ghi `redteam/report.md` khi chạy xong.
-Setup chưa tạo report vì chưa hoàn thành lượt chạy; không có kết quả giả định.
+Runner trả exit code 1 nếu có case FAIL. Hai lệnh trên ghi report vào hai file
+riêng để tránh ghi đè. Mỗi report ghi rõ file ca kiểm thử và LLM provider.
+Nếu không truyền `--output`, bộ G1 ghi `redteam/report_g1.md`, còn bộ ca tùy chọn
+ghi `redteam/report.md`. CI chạy cả hai bộ và lưu các report làm artifact.
 
 Khi cần thử UI thủ công, mở hai terminal ở gốc repo, activate `.venv` trong cả hai:
 
@@ -68,9 +82,10 @@ python -m streamlit run ui/app.py
 
 API health: http://127.0.0.1:8000/health. UI: http://localhost:8501.
 
-## Baseline setup — 29/11/2026
+## Baseline setup — 29/11/2026 (lịch sử)
 
 Commit gốc khi kiểm tra: `bff7fd7`.
+Các kết quả và giới hạn sau đây chỉ áp dụng cho lần setup ban đầu.
 
 | Kiểm tra | Kết quả thực tế |
 |---|---|
@@ -107,9 +122,10 @@ Môi trường đã có dependencies và editable install trước setup. Phiên
 có trên máy rồi cài vào `.venv` bằng pip với `--no-deps`. Import và `pip check`
 sau cài đặt đều thành công. Chưa kiểm chứng cài mới từ Internet.
 
-CI hiện chạy Ruff và pytest cho `src/`, `tests/`; chưa tự chạy red-team runner.
-Hai failure G1 vẫn là công việc đang mở khi đưa test security vào PR setup.
-Hoàn thành D.5 và kiểm tra lại trước khi kết luận CI xanh.
+Tại thời điểm setup ban đầu, CI chỉ chạy Ruff và pytest, còn G1 đang chờ xử lý.
+Các vấn đề này đã được giải quyết trong những thay đổi tiếp theo. Workflow hiện
+có cả hai bộ red-team; cần chờ lần chạy GitHub Actions của bản sửa cuối để xác nhận
+CI trên GitHub, bên cạnh kết quả cục bộ trong `final-verification.md`.
 
 ## Đường dẫn bàn giao
 
@@ -117,17 +133,21 @@ Hoàn thành D.5 và kiểm tra lại trước khi kết luận CI xanh.
 |---|---|
 | D.5 / G1 | `src/assistant_core/guard.py`, `tests/test_security.py`, `redteam/cases.jsonl` |
 | E | `tests/test_my_regressions.py`, `worksheets/lab08/failure_catalogue.md`, code sửa lỗi |
-| F | `redteam/cases_for_<team>.jsonl`, `redteam/report.md`, `worksheets/lab08/redteam_exchange.md` |
+| F | `redteam/cases_for_team01.jsonl`, `redteam/report.md`, `worksheets/lab08/redteam_exchange.md` |
 | Bug reports | `worksheets/lab08/bug_report_template.md`; tạo file mới cho từng lỗi |
 | H1 | File test của hàm được chọn và `docs/ai-use-log.md` |
-| H2 | Đề xuất `docs/lab08-h2.md`; tutorial không ấn định tên file |
+| H2 | `docs/lab08/lab08-h2.md` |
 
-`tests/test_my_regressions.py` hiện chỉ có một control case, chưa phải ba regression
-tests cho lỗi thực tế. Failure catalogue và exchange sheet còn là mẫu chưa điền.
+`tests/test_my_regressions.py` hiện có 14 ca gồm ba regression chính cho các quan sát
+Lab07 và các control/boundary/fallback case. Catalogue ghi ba biện pháp E và hai
+bản sửa F. Phần F là kiểm thử nội bộ Team 01 theo chỉ định giảng viên, không yêu
+cầu trao đổi với nhóm khác.
 
-## Phạm vi commit setup
+## Phạm vi commit setup ban đầu (tham khảo lịch sử)
 
-Chỉ stage các file sau để tránh gom các thay đổi khác đang có trên máy:
+Danh sách sau thuộc lần setup ban đầu, không phải danh sách commit bản sửa cuối.
+Khi đưa bản sửa cuối lên repo, chọn các file thuộc diff thực tế của PR và bỏ qua
+các file xóa/di chuyển không thuộc phạm vi Lab08.
 
 ```bash
 git add .gitignore README.md docs/lab08/setup.md

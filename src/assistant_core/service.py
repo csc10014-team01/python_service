@@ -35,6 +35,8 @@ class AssistantService:
     def handle(self, msg: Message) -> Response:
         if looks_like_injection(msg.text):
             return Response(answer=INJECTION_REPLY, intent=Intent.UNKNOWN, path="abstain")
+        if is_private_request(msg.text):
+            return Response(answer=PRIVATE_REPLY, intent=Intent.UNKNOWN, path="abstain", escalate=False)
         intent = route(msg.text, self.offices.names)
 
         if intent is Intent.GREETING:
@@ -83,8 +85,6 @@ class AssistantService:
 
     def _rule(self, text: str) -> Response:
         if self.rag is not None:
-            if is_private_request(text):
-                return Response(answer=PRIVATE_REPLY, intent=Intent.UNKNOWN, path="abstain", escalate=False)
             return self.rag.answer(text)
         rule = self.handbook.search(text)
         if rule is None:

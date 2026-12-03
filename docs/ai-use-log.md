@@ -90,3 +90,7 @@ result = subprocess.run(
 )
 raise SystemExit(result.returncode)
 ```
+
+The figures above describe the H1 code revision. For the later integrated Lab08
+version, including the Part E and Part F fixes, see
+[final integration verification](lab08/final-verification.md).
