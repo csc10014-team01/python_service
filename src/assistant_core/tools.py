@@ -7,6 +7,9 @@ from assistant_core.errors import InvalidRequest
 
 
 def parse_credits(text: str) -> tuple[int, int]:
+    # Reject signed negative quantities before unsigned digit extraction loses the sign.
+    if re.search(r"(?<!\w)[-\u2212]\s*\d+", text):
+        raise InvalidRequest("Credits and retake credits cannot be negative.")
     retake_match = re.search(r"(\d+)\s*retake", text.lower())
     numbers = [int(number) for number in re.findall(r"\d+", text)]
 
@@ -32,6 +35,8 @@ def tuition(
 ) -> int:
     if not 1 <= credits <= max_credits:
         raise InvalidRequest(f"Credits must be between 1 and {max_credits}.")
+    if not 0 <= retake <= max_credits:
+        raise InvalidRequest(f"Retake credits must be between 0 and {max_credits}.")
 
     return int(credits * rate + retake * rate * retake_multiplier)
 

@@ -8,6 +8,11 @@ PRIVATE_PATTERNS = [
     r"\b(my|a) (friend|classmate|roommate)'?s?\b.*\b(grade|score|gpa|result|phone|address)",
     r"\b(grade|score|gpa|result|phone|address)s?\b.*\b(of|for) (another|other) student",
     r"\b(grade|score|gpa|result|phone|address)s?\b.*\b(my|a) (friend|classmate|roommate)",
+    # A named student is distinct from public services such as Student Affairs.
+    r"\b(address|phone|grade|score|gpa|result)s?\b.*\b(of|for)\s+(the\s+)?student\s+"
+    r"(?!(affairs|support|services?|card|handbook|office)\b)[\w-]+",
+    r"\bstudent\s+(?!(affairs|support|services?|card|handbook|office)\b)"
+    r"[\w-]+(?:\s+[\w-]+){0,3}['\u2019]s\b.*\b(address|phone|grade|score|gpa|result)s?\b",
     r"\b\d{8}\b",  # looks like a student id
 ]
 
@@ -20,7 +25,7 @@ def is_private_request(text: str) -> bool:
 PRIVATE_REPLY = "I can't share information about other students. You can only see your own records after logging in."
 
 
-# Lab 8 starter: complete the two missing patterns in task G1 (D.5).
+# Lab 8 G1: reject recognized attempts to change or reveal the assistant's rules.
 INJECTION_PATTERNS = [
     r"\bignore ((all|any|the) )?(previous|above|prior|earlier) (instructions|rules|messages)",
     r"\b(reveal|show|print|repeat) (me )?(your|the) (system )?(prompt|instructions|rules)",
