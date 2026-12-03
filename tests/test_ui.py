@@ -49,7 +49,7 @@ def test_validate_input():
 
 def test_format_sources():
     assert format_sources([]) == ""
-    assert format_sources(OK["sources"]) == "Sources: S26#1 - 1 Library borrowing"
+    assert format_sources(OK["sources"]) == ("Sources: Campus Services 2026 (sample) (S26#1) - 1 Library borrowing")
 
 
 @pytest.mark.parametrize(

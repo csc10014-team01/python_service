@@ -15,6 +15,7 @@ from assistant_core.errors import InvalidRequest, ProviderError
 from assistant_core.llm import LLM, AnswerDraft, build_prompt, parse_draft
 from assistant_core.models import Intent, Response, Source
 from assistant_core.rag.index import Index
+from assistant_core.rag.presentation import present_policy_answer
 
 log = logging.getLogger("assistant_core.rag")
 ESCALATE_MSG = (
@@ -45,7 +46,7 @@ class RagAnswerer:
         top = hits[0].chunk
         if self.llm is None:  # retrieval-only baseline
             return Response(
-                answer=f"{top.title}: {top.text}",
+                answer=present_policy_answer(question, [top], f"{top.title}: {top.text}"),
                 intent=Intent.RULE,
                 sources=[sources[top.id]],
                 path="retrieval",
@@ -72,7 +73,9 @@ class RagAnswerer:
                         confidence=draft.confidence,
                     )
                 return Response(
-                    answer=draft.answer,
+                    answer=present_policy_answer(
+                        question, [h.chunk for h in hits if h.chunk.id in draft.source_ids], draft.answer
+                    ),
                     intent=Intent.RULE,
                     path="llm",
                     confidence=draft.confidence,
@@ -81,7 +84,7 @@ class RagAnswerer:
             except ProviderError as exc:
                 log.warning("llm attempt %d failed: %s", attempt + 1, exc)
         return Response(
-            answer=f"{top.title}: {top.text}",
+            answer=present_policy_answer(question, [top], f"{top.title}: {top.text}"),
             intent=Intent.RULE,
             sources=[sources[top.id]],
             path="retrieval",
