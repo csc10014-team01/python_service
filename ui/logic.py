@@ -15,6 +15,12 @@ EXAMPLES = [
     "I lost my student card",
 ]
 
+DOCUMENT_NAMES = {
+    "H26": "Student Handbook 2026 (sample)",
+    "F26": "Tuition and Fees 2026 (sample)",
+    "S26": "Campus Services 2026 (sample)",
+}
+
 
 def validate_input(text: str) -> str | None:
     """Return an error message for bad input, or None if it is fine."""
@@ -27,10 +33,17 @@ def validate_input(text: str) -> str | None:
 
 
 def format_sources(sources: list[dict]) -> str:
-    """'Sources: H26#5.3 - 5.3 Thesis registration' or '' if none."""
+    """Explain known document codes, preserving section IDs and unknown sources."""
     if not sources:
         return ""
-    return "Sources: " + "; ".join(f"{s['id']} - {s['title']}" for s in sources)
+    labels = []
+    for source in sources:
+        source_id = source["id"]
+        doc_id = source_id.split("#", 1)[0]
+        document = DOCUMENT_NAMES.get(doc_id)
+        label = f"{document} ({source_id})" if document else source_id
+        labels.append(f"{label} - {source['title']}")
+    return "Sources: " + "; ".join(labels)
 
 
 def status_note(result: ChatResult) -> str | None:
