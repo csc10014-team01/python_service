@@ -253,3 +253,6 @@ Thumbs.db
 /starter/
 /tmp/
 /CSC10014_*_Tutorial.docx.pdf
+
+# Lab09 starter is a local reference; shared application and Docker files live at the root.
+/lab09/starter/
