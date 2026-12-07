@@ -279,3 +279,45 @@ known G1 failures and handoff paths. Run the shared application from the reposit
 root (`src/`, `tests/`, `redteam/`); `starter/` is a local reference copy.
 Lab08 worksheets are in `worksheets/lab08/`. The two missing injection patterns in
 `src/assistant_core/guard.py` remain assigned to task D.5 / G1.
+
+## Lab09 - Docker, CI and deployment
+
+Continue developing the shared application at the repository root. Do not replace
+`src/`, `tests/`, `ui/`, `redteam/` or `eval/` with the reference starter.
+`lab09/starter/` is a local reference excluded from Git and Docker build context.
+
+See [Lab09 setup and handoff](docs/lab09/setup.md) for task ownership, commands
+and the initial verification status, and [the runbook](docs/runbook.md) for
+deployment and rollback instructions.
+
+The root Docker files are templates at setup time: C1/C2 in `Dockerfile`, C3 in
+`compose.yaml` and C4 in `.github/workflows/ci.yml` still need completion.
+From the root, activate the existing Python 3.12 environment and run:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip install -e .
+python scripts/check_lab9.py
+```
+
+The self-check uses PyYAML and does not require Docker. Failures for unfinished
+C1-C4 tasks are expected at setup time; `0 to fix` is required after integration.
+Once those tasks are complete, start API and UI from the root:
+
+```bash
+if [ ! -e .env ]; then cp .env.example .env; fi
+docker compose up --build
+docker compose ps
+```
+
+Keep `LLM_PROVIDER=stub` for offline checks. Configure your own local admin key
+for the feedback persistence check. Compose overrides `DATABASE_URL` to
+`sqlite:////data/assistant.db`; its volume is separate from the local database.
+
+- Deployment evidence: `lab09/worksheets/deployment_evidence.md`.
+- H1 failed-release evidence: `lab09/worksheets/failed_release.md`.
+- Warm-up: `lab09/practice/hello-docker/` (separate from the shared application).
+- Final integration tag: `v0.9-deploy`, created after verification.
+
+Extend the existing root CI workflow for C4, keeping the Lab08 tests and red-team
+checks. GitHub Actions must use the root workflow, not the ignored starter copy.

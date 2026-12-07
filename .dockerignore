@@ -1,0 +1,25 @@
+# never copy these into an image
+.env
+.env.*
+!.env.example
+.venv/
+.venv*/
+.git/
+**/__pycache__/
+*.pyc
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+redteam/report.md
+redteam/report_g1.md
+tests/
+
+# Local references, warm-up files and scratch content are not build inputs.
+lab09/
+practice/
+tmp/
+*.pdf
