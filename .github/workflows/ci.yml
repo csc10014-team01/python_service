@@ -39,3 +39,36 @@ jobs:
 
       - name: Check for merge conflict markers
         run: "! git grep -n -E '^(<<<<<<<|>>>>>>>)'"
+
+      - name: Run core red-team cases
+        run: |
+          python redteam/run_redteam.py redteam/cases.jsonl \
+            --output redteam/report_ci_core.md
+
+      - name: Run team red-team cases
+        run: |
+          python redteam/run_redteam.py redteam/cases_for_team01.jsonl \
+            --output redteam/report_ci_team01.md
+
+      - name: Upload red-team reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: red-team-reports
+          path: |
+            redteam/report_ci_core.md
+            redteam/report_ci_team01.md
+          if-no-files-found: warn
+  docker:
+  runs-on: ubuntu-latest
+  needs: test
+
+  steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Build API image
+      run: docker build -t study-assistant-api:ci .
+
+    - name: Build UI image
+      run: docker build -f Dockerfile.ui -t study-assistant-ui:ci .
