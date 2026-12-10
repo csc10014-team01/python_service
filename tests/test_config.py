@@ -46,7 +46,7 @@ def test_defaults_work_without_api_key():
     assert settings.llm_api_key is None
     assert settings.credit_rate_vnd == 450_000
     assert settings.retake_multiplier == 1.5
-    assert settings.max_credits == 31
+    assert settings.max_credits == 30
     assert settings.log_level == "INFO"
 
 
