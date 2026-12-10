@@ -56,3 +56,90 @@ content-type: application/json
 
 {"answer":"3 Student card replacement: A lost student card can be replaced at Student Affairs (room I.102). The replacement fee is 50,000 VND and the new card is ready in 3 working days.","intent":"rule","sources":[{"id":"S26#3","title":"3 Student card replacement"}],"degraded":false,"escalate":false,"path":"llm","confidence":0.7,"request_id":"925c1a5b2fb5"}
 ```
+
+## C3 - Compose and UI image (Nhukei)
+
+Branch: `feat/lab09-c3-nhukei`, based on `main` at `ec1f595`.
+The shared Lab09 application lives at the repository root in this repository;
+run the following commands there, rather than in `lab09/starter/`.
+
+### Configuration
+
+- `compose.yaml` builds `ui` with `Dockerfile.ui` and tags it
+  `study-assistant-ui:0.9`.
+- The UI uses `ASSISTANT_API_URL=http://api:8000` and publishes port `8501`.
+- `depends_on.api.condition: service_healthy` waits for the API healthcheck
+  before starting the UI.
+- The API stores SQLite at `sqlite:////data/assistant.db` on the named volume
+  `assistant-data`, which is retained by `docker compose down`.
+- Reviewed `Dockerfile.ui`: Python 3.12 slim, dependencies installed before
+  copying `ui/`, non-root `appuser`, Streamlit on `0.0.0.0:8501`.
+  `requirements-ui.txt` already supplies Streamlit and httpx; no change needed.
+  The UI communicates over HTTP and does not need the backend package or keys.
+
+### Verification on the development host (2026-12-10)
+
+```text
+$ .\.venv\Scripts\python.exe scripts/check_lab9.py
+19 OK, 0 to fix
+
+$ .\.venv\Scripts\python.exe -m pytest -q tests/test_ui.py tests/test_api.py tests/test_db.py
+32 passed, 1 warning
+```
+
+An additional host smoke check used Streamlit `AppTest` against a running API
+and a temporary SQLite database. Selecting **I lost my student card** displayed
+the replacement instructions; pressing **Helpful** stored a rating of `1`,
+which the authenticated admin endpoint returned. The same feedback remained
+after stopping the API and starting a new app against the same database file.
+This checks the UI/API flow on the host; it does not prove Docker networking
+or named-volume persistence.
+
+### Docker verification procedure (PowerShell)
+
+Container verification is **pending**: Docker CLI was not available in the
+development shell during the checks above. Replace this status with actual
+command output/screenshots after running the steps below with Docker Desktop.
+
+Create `.env` only if it does not exist. Set a non-empty local `API_ADMIN_KEY`
+in that file and keep `LLM_PROVIDER=stub` for this offline check. Do not include
+the key in evidence.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Edit .env locally to set API_ADMIN_KEY before starting the containers.
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+Invoke-RestMethod http://localhost:8000/health
+Invoke-WebRequest -UseBasicParsing http://localhost:8501/_stcore/health
+```
+
+Open `http://localhost:8501`, ask **I lost my student card**, and press
+**Helpful**. Save a screenshot of the answer and confirmation. Read back the
+feedback through the admin endpoint without printing the admin key:
+
+```powershell
+$readFeedback = 'import os, urllib.request; req = urllib.request.Request("http://127.0.0.1:8000/v1/feedback", headers={"X-API-Key": os.environ["API_ADMIN_KEY"]}); print(urllib.request.urlopen(req).read().decode())'
+$before = $readFeedback | docker compose exec -T api python - | ConvertFrom-Json
+$saved = @($before | Where-Object rating -eq 1 | Sort-Object id -Descending)[0]
+if ($null -eq $saved) { throw 'No Helpful feedback found; submit feedback in the UI first.' }
+$saved | Format-List id, request_id, rating, created_at
+
+# Keep the named volume: use down without -v.
+docker compose down
+docker compose up -d --wait
+docker compose ps
+
+$after = $readFeedback | docker compose exec -T api python - | ConvertFrom-Json
+$persisted = @($after | Where-Object {
+    $_.id -eq $saved.id -and $_.request_id -eq $saved.request_id -and $_.rating -eq $saved.rating
+})
+if ($persisted.Count -ne 1) { throw 'Feedback was not retained after down/up.' }
+$persisted | Format-List id, request_id, rating, created_at
+```
+
+Capture API `healthy`, UI `running`, the UI answer/feedback confirmation, and
+the same feedback `id`/`request_id`/`rating` before and after `down`/`up`.
+Do not use `docker compose down -v` for this check. Fresh-clone verification on
+a teammate's laptop and CI evidence remain separate team tasks.
