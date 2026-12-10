@@ -1,55 +1,167 @@
 # Runbook — Study Assistant
 
-## Lab09 setup status
+Run commands from the `python_service/` repository root, which contains
+`compose.yaml`, `Dockerfile`, `Dockerfile.ui` and `.env.example`.
 
-Run every command below from the repository root (`python_service/`).
-These are operating instructions for the completed C1-C4 tasks. The setup commit
-only provides the templates: complete C1/C2 in `Dockerfile`, C3 in `compose.yaml`
-and C4 in the existing root `.github/workflows/ci.yml` before deployment.
-See [Lab09 setup and handoff](lab09/setup.md) for the initial verification status.
+## Prerequisites & Configuration
 
-## Start (local, with Docker)
-```
-if [ ! -e .env ]; then cp .env.example .env; fi
-# Edit local values, including API_ADMIN_KEY; never commit .env.
-docker compose up --build     # UI http://localhost:8501, API http://localhost:8000/docs
-docker compose logs -f api    # follow API logs
-docker compose down           # stop (the database volume is kept)
-```
+On Windows 11, start Docker Desktop with the WSL 2 backend and Linux containers.
+Check that `docker info` shows a server and that the Docker Compose
+plugin is available through `docker compose version`. The default deployment needs host ports 8000 and 8501 available.
+Use Python 3.12 with the project dependencies installed for the Lab 9 checker.
 
-## Start (without Docker)
-```
-pip install -r requirements.txt && pip install -e .
-uvicorn assistant_api.main:create_app --factory       # terminal 1
-streamlit run ui/app.py                               # terminal 2
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+git check-ignore .env
+docker compose config --quiet
 ```
 
-## Health
-| Check | Command | Healthy |
-|---|---|---|
-| API alive | `curl localhost:8000/health` | `{"status":"ok"}` |
-| Containers | `docker compose ps` | `api` is `healthy`, `ui` is `running` |
+Use `LLM_PROVIDER=stub` for local verification without an external LLM key.
+Set a unique `API_ADMIN_KEY` to enable authenticated feedback listing and set
+`SESSION_SALT` to an environment-specific secret. Set provider credentials in
+`.env` if the selected provider requires them. Keep existing values when
+updating an environment. Compose loads `.env` into the API and overrides
+`DATABASE_URL` to `sqlite:////data/assistant.db`. The UI reaches the API
+inside Compose at `http://api:8000`.
+
+For dev/staging/prod parity, promote the same built API and UI images through
+all environments. Supply environment-specific application settings through
+each host's `.env`. Keep deployment wiring consistent. Never commit `.env`,
+copy it into an image, or include its values in logs or screenshots. Store
+CI credentials in GitHub Actions secrets when needed.
+
+## Start & Stop
+
+Build and start from source for local verification.
+
+```powershell
+docker compose up -d --build --wait
+docker compose ps
+docker compose logs -f api
+```
+
+Press Ctrl+C to exit the log stream. To stop and remove the containers:
+
+```powershell
+docker compose down
+```
+
+Compose mounts `assistant-data` at `/data` in the API container. A normal
+`down` retains the volume. **Never run `docker compose down -v` in production**
+because it deletes `assistant-data` and the SQLite data in it. Use the same
+Compose project name when starting again so Compose mounts the same volume.
+
+## Healthcheck & Verification
+
+```powershell
+python scripts/check_lab9.py
+docker compose ps
+curl.exe -fsS http://localhost:8000/health
+curl.exe -fsS http://localhost:8501/_stcore/health
+```
+
+The checker should report `0 to fix`. Compose should show the API as
+`healthy` and the UI as `running` (shown as `Up` in the standard table).
+The API should return HTTP 200 with `"status":"ok"` and a version field. Open
+`http://localhost:8501` and submit “I lost my student card” to verify the
+UI can reach the API and display a response.
+
+The API Dockerfile's `HEALTHCHECK` polls `127.0.0.1:8000/health` inside the
+container. It expects HTTP 200 and uses a 30-second interval, a 3-second
+timeout and a 10-second startup grace period for standalone containers.
+Compose overrides it with a 10-second interval, a 3-second timeout and five
+retries. Compose waits for `service_healthy` before starting the UI.
+The UI image has no container healthcheck. Verify it over HTTP.
+
+For persistence, submit feedback through the UI and record its `id`,
+`request_id`, `rating` and `created_at` from `GET /v1/feedback` using the
+`X-API-Key` header. Run `docker compose down`, then `docker compose up -d --wait`,
+using the same Compose project name. Query the saved feedback again
+and compare its `id`, `request_id`, `rating` and `created_at`.
+Wait for the API to become healthy and query the same record again.
+Record the matching fields and keep the admin key out of the evidence.
+
+## Release & Rollback Procedure
+
+1. Use the verified commit on `main` after CI and the deployment checks pass.
+2. Build and tag both images from that commit. Publish the pair to the team
+   registry if deploying to another host. Record both tags and digests and
+   keep the previous known-good pair available.
+3. On each deployment host, make the same images available under the image
+   references used by Compose. For the local references below, use
+   `docker image save` / `docker image load` or pull the registry images and
+   tag them locally. Install that host's `.env` and deploy the prebuilt pair.
+4. Run the health and UI checks on the target host. Tag the verified release
+   commit and push the Git tag.
+
+```powershell
+docker build -t study-assistant-api:0.9 .
+docker build -f Dockerfile.ui -t study-assistant-ui:0.9 .
+docker compose up -d --no-build --pull never --wait
+git tag -a v0.9-deploy -m "Lab 9 deployment"
+git push origin v0.9-deploy
+```
+
+If the release crashes or `/health` fails after startup, capture
+`docker compose ps -a` and `docker compose logs --tail 100 api ui`. Confirm
+the previous API/UI pair is available and compatible with the current
+SQLite schema. Stop writes and take a consistent SQLite backup before a
+rollback that could affect the schema.
+
+The `0.8` image references below are examples. Replace them with the
+actual previous, verified API/UI image pair available on the deployment
+host. Record the selected references in the deployment evidence.
+
+Keep the same Compose project name, environment configuration and
+database volume when rolling back.
+
+```yaml
+services:
+  api:
+    image: study-assistant-api:0.8
+  ui:
+    image: study-assistant-ui:0.8
+```
+
+```powershell
+docker image inspect study-assistant-api:0.8 study-assistant-ui:0.8 --format '{{.Id}}'
+
+if ($LASTEXITCODE -ne 0) {
+    throw 'Previous API/UI images are unavailable. Stop and prepare the verified image pair first.'
+}
+
+docker compose -f compose.yaml -f compose.rollback.yaml config --images
+
+docker compose -f compose.yaml -f compose.rollback.yaml up -d --no-build --pull never --wait
+
+docker compose -f compose.yaml -f compose.rollback.yaml ps
+
+curl.exe -fsS http://localhost:8000/health
+curl.exe -fsS http://localhost:8501/_stcore/health
+```
+
+Recheck chat and saved feedback, then record the restored pair and incident
+in the deployment evidence. Keep using the rollback override for subsequent
+Compose commands until the corrected release is ready.
+
+## Start without Docker
+
+```text
+pip install -r requirements.txt
+pip install -e .
+uvicorn assistant_api.main:create_app --factory
+streamlit run ui/app.py
+```
+
+Run Uvicorn and Streamlit in separate terminals. Set the UI's
+`ASSISTANT_API_URL` to `http://localhost:8000` in its terminal.
 
 ## Common problems
-| Symptom | Likely cause | Action |
-|---|---|---|
-| UI says backend not reachable | API container not healthy, or wrong `ASSISTANT_API_URL` | `docker compose ps`, `docker compose logs api` |
-| every answer "I don't know" | knowledge base not in the image | check `data/kb/` is copied (`COPY data/ data/`) |
-| 500 on `/v1/chat` | bad `.env` value | `docker compose logs api`; compare with `.env.example` |
 
-## Release and rollback
-1. Merge to `main` only when CI is green.
-2. After team verification, tag the release: `git tag -a v0.9-deploy -m "Lab 9 deployment" && git push origin v0.9-deploy`.
-3. Build images with the tag: `docker build -t study-assistant-api:0.9 .`
-4. **Rollback:** select a previously built and verified API/UI image pair in Compose and run `docker compose up -d --no-build`. Record the actual tags in the deployment evidence; do not assume an older image already exists. Alternatively, `git revert` the bad commit, let CI verify it, then rebuild and deploy.
+| Symptom | Action |
+|---|---|
+| UI cannot reach the API | Check `docker compose ps` and `docker compose logs api`. In Compose, the UI must use `http://api:8000`. |
+| Answers lack knowledge base content | Check that the API image includes `data/kb/` via `COPY data/ data/`. |
+| `/v1/chat` returns 500 | Check API logs and compare local configuration with `.env.example`. |
 
-The Compose database volume at `/data` is separate from the local `assistant.db`.
-`docker compose down` keeps it; `docker compose down -v` deletes it.
-Do not delete the volume when checking that feedback survives a restart.
-
-Deployment evidence: `lab09/worksheets/deployment_evidence.md`.
-H1 failed release: `lab09/worksheets/failed_release.md`.
-
-## Secrets
-- `.env` on the machine that runs the service; GitHub **Actions secrets** for CI.
-- Never in the image, the repository, logs or screenshots.
+[Deployment evidence](../worksheets/lab09/deployment_evidence.md) · [H1 failed release](../worksheets/lab09/failed_release.md)
