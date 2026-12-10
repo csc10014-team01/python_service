@@ -2,10 +2,10 @@
 
 | Item | Evidence (link / screenshot / command output) |
 |---|---|
-| `docker compose up --build` works on a teammate's laptop | |
+| `docker compose up --build` works on a teammate's laptop | Build, health checks, UI and persistence passed at the new checkout on `LAPTOP-25P3HPT4`. Verification on a different physical machine is not yet confirmed. See Part F. |
 | `docker compose ps` shows api healthy | API container is healthy; UI container is running. See C3 verification below. |
 | UI answers a question inside containers | The UI answered “I lost my student card” and displayed “Thanks for your feedback!” after submitting Helpful feedback. See C3 verification below. |
-| CI green on the last PR | Chờ kết quả PR đích. [Chèn ảnh chụp màn hình CI xanh trên PR] |
+| CI green on the last PR | CI passed for commit `10667dc`: [GitHub Actions run](https://github.com/csc10014-team01/python_service/actions/runs/48572447403). |
 | image tags used for this release (e.g. 0.9) | `study-assistant-api:0.9`, `study-assistant-ui:0.9` |
 | where the secrets live (not in the repo!) | File `.env` ở máy local (đã loại trừ khỏi Git và Docker image qua `.gitignore` và `.dockerignore`; Compose nạp vào API qua `env_file: .env`) |
 | (if deployed) public / staging URL | Chưa có URL public/staging được xác nhận. |
@@ -174,92 +174,125 @@ remained available after the containers were recreated, confirming
 persistence across Compose down/up with the named volume retained.
 
 ![Feedback retained after container recreation](../../docs/lab09/evidence/c3-feedback-persistence.png)
+
 ## Part F — Xác minh triển khai từ fresh clone
 
-Môi trường cần xác nhận trên máy mới là **Windows 11, Docker Desktop
-(Linux containers), backend WSL 2**. Ghi tên máy hoặc người chạy, commit
-(`git rev-parse --short HEAD`), phiên bản Docker/Compose và trạng thái WSL 2
-(`docker version`, `docker compose version`, `wsl --status`) khi chạy lại.
+### Environment
 
-Lượt kiểm tra hiện tại đạt **19 OK, 0 to fix** và bị chặn ở Docker CLI.
-Các kết quả Compose và persistence đã ghi ở mục C3 thuộc lần kiểm chứng
-trước. Trạng thái fresh clone trên máy mới vẫn chờ xác nhận.
+Verification date: 2026-12-10.
 
-| Hạng mục | Lệnh hoặc thao tác trên fresh clone | Kết quả và ảnh cần đính kèm |
-|---|---|---|
-| Môi trường | Xác nhận Docker Desktop dùng WSL 2 và lấy phiên bản Docker/Compose. Chuẩn bị `.env` từ `.env.example` với admin key cục bộ. | [Chèn ảnh chụp màn hình phiên bản Docker, Compose và trạng thái WSL 2] |
-| Checker | `python scripts/check_lab9.py` | Lượt hiện tại: `19 OK, 0 to fix`. [Chèn ảnh chụp màn hình checker trên máy mới] |
-| Build và khởi động | `docker compose up -d --build` | C3 ghi nhận build thành công cặp image `study-assistant-api:0.9` / `study-assistant-ui:0.9`. [Chèn ảnh chụp màn hình log build và khởi động] |
-| Container | `docker compose ps` sau khi API khởi động | C3 ghi nhận `api` healthy, `ui` running. [Chèn ảnh chụp màn hình Compose ps trên máy mới] |
-| API | `curl.exe -i http://localhost:8000/health` | C3 ghi nhận `status=ok`, `version=1.0.0`. [Chèn ảnh chụp màn hình HTTP 200 và JSON health] |
-| UI và feedback | Mở `http://localhost:8501`, hỏi “I lost my student card”, chọn **Helpful**. | C3 ghi nhận câu trả lời nguồn `S26#3` và “Thanks for your feedback!”. [Chèn ảnh chụp màn hình câu trả lời và xác nhận feedback] |
-| Persistence | Gọi `GET /v1/feedback` với header `X-API-Key`, ghi lại bản ghi vừa gửi. Chạy `docker compose down` rồi `docker compose up -d` trong cùng Compose project. Đợi API healthy và gọi lại endpoint. | C3 ghi nhận cùng một bản ghi trước và sau khi tạo lại container. [Chèn ảnh chụp màn hình down/up và hai kết quả feedback đã che admin key] |
-| CI | Mở tab Checks của PR đích. | [Chèn ảnh chụp màn hình CI xanh trên PR] |
+| Item | Recorded value |
+|---|---|
+| Machine | `LAPTOP-25P3HPT4` |
+| Checkout directory | `C:\Users\ASUS\python-service-cmai-check` |
+| Branch | `feat/lab09-deploy-cmai` |
+| Verified commit | `10667dcb9a06f215d47d3a6cfd88a6184f7818c2` |
+| Docker Client / Engine | `29.4.3` |
+| Docker Desktop | `4.74.0` |
+| Docker Compose | `v5.1.4` |
+| WSL default version | `2` |
+| Compose project | `lab09-cmai-check` |
+| API image | `study-assistant-api:0.9` |
+| UI image | `study-assistant-ui:0.9` |
 
-So sánh `id`, `request_id`, `rating` và `created_at` của bản ghi trước và
-sau khi tạo lại container. Kết quả C3 đã ghi nhận `id=2`,
-`request_id=57cbe7abc21d`, `rating=1` và
-`created_at=2026-12-10T12:39:24.282463` ở cả hai lần truy vấn. Khi kiểm tra
-fresh clone, điền các giá trị thực tế từ lần chạy mới.
+Docker Client connected successfully to the Linux Docker Engine.
 
-### Output của lượt kiểm tra hiện tại (2026-12-10)
+This run verifies deployment from the new checkout on the machine
+identified above. Verification on a different physical machine has
+not yet been confirmed by the collected evidence.
 
-Lần chạy này dùng thư mục gốc `D:\2 - GitHub\python_service`, nơi checkout
-đặt `compose.yaml` và `scripts/check_lab9.py`. Đã tạo `.env` từ
-`.env.example` với admin key ngẫu nhiên và xác nhận Git bỏ qua file này.
-Python ban đầu báo thiếu `yaml`. Sau khi cài `PyYAML==6.0.2` vào
-`.venv` và kích hoạt môi trường, checker đạt **19 OK, 0 to fix**.
+![Environment and verified commit](../../docs/lab09/evidence/part-f/environment.png)
 
-Docker CLI không khả dụng trong phiên PowerShell. Kiểm tra vị trí cài mặc
-định và tiến trình Docker Desktop cũng không tìm thấy. Build và kiểm tra
-container bị chặn. Hai cổng localhost đều từ chối kết nối. Bài test
-chat, feedback và persistence qua `docker compose down` / `docker compose up -d`
-chưa được thực hiện trong lần chạy này.
+### Build, startup and health checks
+
+Commands used:
+
+```powershell
+docker compose -p lab09-cmai-check config --quiet
+docker compose -p lab09-cmai-check up -d --build --wait
+docker compose -p lab09-cmai-check ps
+Invoke-RestMethod http://localhost:8000/health
+(Invoke-WebRequest -UseBasicParsing http://localhost:8501/_stcore/health).StatusCode
+```
+
+Both API and UI images built successfully. Compose showed the API
+container as healthy and the UI container as running.
+
+The API health endpoint returned:
 
 ```text
-> python scripts/check_lab9.py
-[ OK ] Dockerfile exists
-[ OK ] starts FROM a slim Python image
-[ OK ] copies requirements.txt BEFORE the code (layer cache)
-[ OK ] installs dependencies without cache
-[ OK ] does not run as root
-[ OK ] server listens on 0.0.0.0:8000
-[ OK ] no secret in the Dockerfile
-[ OK ] .dockerignore excludes .env
-[ OK ] .dockerignore excludes .venv
-[ OK ] .dockerignore excludes *.db
-[ OK ] compose has an 'api' service
-[ OK ] compose has a 'ui' service
-[ OK ] ui talks to http://api:8000
-[ OK ] api reads secrets from .env
-[ OK ] database on a named volume
-[ OK ] CI runs on pull requests
-[ OK ] CI runs ruff
-[ OK ] CI runs pytest
-[ OK ] CI builds the Docker image
-
-19 OK, 0 to fix
-> docker compose up -d --build
-docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
-Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
-At line:2 char:183
-+ ... ab9.py; Write-Output '> docker compose up -d --build'; docker compose ...
-+                                                            ~~~~~~
-    + CategoryInfo          : ObjectNotFound: (docker:String) [], CommandNotFoundException
-    + FullyQualifiedErrorId : CommandNotFoundException
-
-> docker compose ps
-docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
-Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
-At line:2 char:249
-+ ... ose up -d --build; Write-Output '> docker compose ps'; docker compose ...
-+                                                            ~~~~~~
-    + CategoryInfo          : ObjectNotFound: (docker:String) [], CommandNotFoundException
-    + FullyQualifiedErrorId : CommandNotFoundException
-
-> curl.exe -sS --max-time 5 http://localhost:8000/health
-curl: (7) Failed to connect to localhost:8000 after 2 ms: Could not connect to server
-> curl.exe -sS --max-time 5 -o NUL -w "HTTP %{http_code}\n" http://localhost:8501
-curl: (7) Failed to connect to localhost:8501 after 15 ms: Could not connect to server
-HTTP 000
+status version
+------ -------
+ok     1.0.0
 ```
+
+The Streamlit health endpoint returned HTTP 200.
+
+![Build, startup and health checks](../../docs/lab09/evidence/part-f/compose-health.png)
+
+### UI and feedback submission
+
+The UI was opened at `http://localhost:8501`. The question
+“I lost my student card” returned student card replacement
+instructions with source `S26#3`.
+
+After clicking Helpful, the UI displayed:
+“Thanks for your feedback!”
+
+![UI answer and feedback confirmation](../../docs/lab09/evidence/part-f/ui-feedback.png)
+
+### Feedback persistence after container recreation
+
+The saved feedback was read through the authenticated
+`GET /v1/feedback` endpoint before recreating the containers.
+The admin key was not included in the evidence.
+
+Containers were removed and recreated using:
+
+```powershell
+docker compose -p lab09-cmai-check down
+docker compose -p lab09-cmai-check up -d --wait
+docker compose -p lab09-cmai-check ps
+```
+
+The same Compose project was used throughout. `down -v` was not
+used, so the named database volume was retained.
+
+The API became healthy and the UI was running after recreation.
+
+![Container removal and recreation](../../docs/lab09/evidence/part-f/compose-restart.png)
+
+The feedback was queried again and compared with the saved record:
+
+| Field | Before down/up | After down/up |
+|---|---|---|
+| id | 1 | 1 |
+| request_id | `a8bfc7f58d43` | `a8bfc7f58d43` |
+| rating | 1 | 1 |
+| created_at | `2026-12-10T15:13:12.291703` | `2026-12-10T15:13:12.291703` |
+
+Exactly one matching record was found. All four fields remained
+unchanged, confirming that the feedback survived container
+recreation with the named volume retained.
+
+![Feedback before and after recreation](../../docs/lab09/evidence/part-f/feedback-persistence.png)
+
+### CI evidence
+
+CI passed for the verified commit `10667dc`.
+
+[Open the successful GitHub Actions run](https://github.com/csc10014-team01/python_service/actions/runs/48572447403)
+
+### Earlier blocked attempt
+
+The earlier attempt at `D:\2 - GitHub\python_service` reported
+`19 OK, 0 to fix` after installing PyYAML, but Docker CLI was
+unavailable and container checks could not run.
+
+The successful Docker results documented above belong to the
+subsequent checkout at `C:\Users\ASUS\python-service-cmai-check`.
+
+### Remaining scope
+
+- Verification on a different physical machine remains unconfirmed.
+- No public staging deployment is recorded; staging is a bonus.

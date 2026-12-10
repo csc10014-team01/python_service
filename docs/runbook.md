@@ -6,8 +6,8 @@ Run commands from the `python_service/` repository root, which contains
 ## Prerequisites & Configuration
 
 On Windows 11, start Docker Desktop with the WSL 2 backend and Linux containers.
-Check that `docker info` shows a server and `docker compose version` reports
-Compose v2. The default deployment needs host ports 8000 and 8501 available.
+Check that `docker info` shows a server and that the Docker Compose
+plugin is available through `docker compose version`. The default deployment needs host ports 8000 and 8501 available.
 Use Python 3.12 with the project dependencies installed for the Lab 9 checker.
 
 ```powershell
@@ -35,7 +35,7 @@ CI credentials in GitHub Actions secrets when needed.
 Build and start from source for local verification.
 
 ```powershell
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose ps
 docker compose logs -f api
 ```
@@ -75,7 +75,9 @@ The UI image has no container healthcheck. Verify it over HTTP.
 
 For persistence, submit feedback through the UI and record its `id`,
 `request_id`, `rating` and `created_at` from `GET /v1/feedback` using the
-`X-API-Key` header. Run `docker compose down`, then `docker compose up -d`.
+`X-API-Key` header. Run `docker compose down`, then `docker compose up -d --wait`,
+using the same Compose project name. Query the saved feedback again
+and compare its `id`, `request_id`, `rating` and `created_at`.
 Wait for the API to become healthy and query the same record again.
 Record the matching fields and keep the admin key out of the evidence.
 
@@ -95,7 +97,7 @@ Record the matching fields and keep the admin key out of the evidence.
 ```powershell
 docker build -t study-assistant-api:0.9 .
 docker build -f Dockerfile.ui -t study-assistant-ui:0.9 .
-docker compose up -d --no-build --pull never
+docker compose up -d --no-build --pull never --wait
 git tag -a v0.9-deploy -m "Lab 9 deployment"
 git push origin v0.9-deploy
 ```
@@ -106,9 +108,12 @@ the previous API/UI pair is available and compatible with the current
 SQLite schema. Stop writes and take a consistent SQLite backup before a
 rollback that could affect the schema.
 
-For a known-good `0.8` pair, prepare a local `compose.rollback.yaml` with
-the previous image references. Keep the same project name, configuration
-and volume as the failed deployment.
+The `0.8` image references below are examples. Replace them with the
+actual previous, verified API/UI image pair available on the deployment
+host. Record the selected references in the deployment evidence.
+
+Keep the same Compose project name, environment configuration and
+database volume when rolling back.
 
 ```yaml
 services:
@@ -120,9 +125,17 @@ services:
 
 ```powershell
 docker image inspect study-assistant-api:0.8 study-assistant-ui:0.8 --format '{{.Id}}'
+
+if ($LASTEXITCODE -ne 0) {
+    throw 'Previous API/UI images are unavailable. Stop and prepare the verified image pair first.'
+}
+
 docker compose -f compose.yaml -f compose.rollback.yaml config --images
-docker compose -f compose.yaml -f compose.rollback.yaml up -d --no-build --pull never
+
+docker compose -f compose.yaml -f compose.rollback.yaml up -d --no-build --pull never --wait
+
 docker compose -f compose.yaml -f compose.rollback.yaml ps
+
 curl.exe -fsS http://localhost:8000/health
 curl.exe -fsS http://localhost:8501/_stcore/health
 ```
