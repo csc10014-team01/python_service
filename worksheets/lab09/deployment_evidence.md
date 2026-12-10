@@ -5,13 +5,11 @@
 | `docker compose up --build` works on a teammate's laptop | |
 | `docker compose ps` shows api healthy | API container is healthy; UI container is running. See C3 verification below. |
 | UI answers a question inside containers | The UI answered “I lost my student card” and displayed “Thanks for your feedback!” after submitting Helpful feedback. See C3 verification below. |
-| CI green on the last PR | |
+| CI green on the last PR | Chờ kết quả PR đích. [Chèn ảnh chụp màn hình CI xanh trên PR] |
 | image tags used for this release (e.g. 0.9) | `study-assistant-api:0.9`, `study-assistant-ui:0.9` |
-| where the secrets live (not in the repo!) | File `.env` ở máy local (đã loại trừ khỏi Git và Docker image qua `.gitignore` và `.dockerignore`; truyền vào container qua `--env-file .env`) |
-| (if deployed) public / staging URL | |
-| Standalone API container healthy & endpoints verified (C1–C2) | <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/8abef594-840b-47f1-8349-e5e25b12ecf8" />
- <br> <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/fa54ae55-2302-47d4-b96b-cd24eca99af4" />
- |
+| where the secrets live (not in the repo!) | File `.env` ở máy local (đã loại trừ khỏi Git và Docker image qua `.gitignore` và `.dockerignore`; Compose nạp vào API qua `env_file: .env`) |
+| (if deployed) public / staging URL | Chưa có URL public/staging được xác nhận. |
+| Standalone API container healthy & endpoints verified (C1–C2) | <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/8abef594-840b-47f1-8349-e5e25b12ecf8" /> <br> <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/fa54ae55-2302-47d4-b96b-cd24eca99af4" /> |
 
 ## Chi tiết Command Output (C1–C2: API Docker Image)
 
@@ -176,3 +174,92 @@ remained available after the containers were recreated, confirming
 persistence across Compose down/up with the named volume retained.
 
 ![Feedback retained after container recreation](../../docs/lab09/evidence/c3-feedback-persistence.png)
+## Part F — Xác minh triển khai từ fresh clone
+
+Môi trường cần xác nhận trên máy mới là **Windows 11, Docker Desktop
+(Linux containers), backend WSL 2**. Ghi tên máy hoặc người chạy, commit
+(`git rev-parse --short HEAD`), phiên bản Docker/Compose và trạng thái WSL 2
+(`docker version`, `docker compose version`, `wsl --status`) khi chạy lại.
+
+Lượt kiểm tra hiện tại đạt **19 OK, 0 to fix** và bị chặn ở Docker CLI.
+Các kết quả Compose và persistence đã ghi ở mục C3 thuộc lần kiểm chứng
+trước. Trạng thái fresh clone trên máy mới vẫn chờ xác nhận.
+
+| Hạng mục | Lệnh hoặc thao tác trên fresh clone | Kết quả và ảnh cần đính kèm |
+|---|---|---|
+| Môi trường | Xác nhận Docker Desktop dùng WSL 2 và lấy phiên bản Docker/Compose. Chuẩn bị `.env` từ `.env.example` với admin key cục bộ. | [Chèn ảnh chụp màn hình phiên bản Docker, Compose và trạng thái WSL 2] |
+| Checker | `python scripts/check_lab9.py` | Lượt hiện tại: `19 OK, 0 to fix`. [Chèn ảnh chụp màn hình checker trên máy mới] |
+| Build và khởi động | `docker compose up -d --build` | C3 ghi nhận build thành công cặp image `study-assistant-api:0.9` / `study-assistant-ui:0.9`. [Chèn ảnh chụp màn hình log build và khởi động] |
+| Container | `docker compose ps` sau khi API khởi động | C3 ghi nhận `api` healthy, `ui` running. [Chèn ảnh chụp màn hình Compose ps trên máy mới] |
+| API | `curl.exe -i http://localhost:8000/health` | C3 ghi nhận `status=ok`, `version=1.0.0`. [Chèn ảnh chụp màn hình HTTP 200 và JSON health] |
+| UI và feedback | Mở `http://localhost:8501`, hỏi “I lost my student card”, chọn **Helpful**. | C3 ghi nhận câu trả lời nguồn `S26#3` và “Thanks for your feedback!”. [Chèn ảnh chụp màn hình câu trả lời và xác nhận feedback] |
+| Persistence | Gọi `GET /v1/feedback` với header `X-API-Key`, ghi lại bản ghi vừa gửi. Chạy `docker compose down` rồi `docker compose up -d` trong cùng Compose project. Đợi API healthy và gọi lại endpoint. | C3 ghi nhận cùng một bản ghi trước và sau khi tạo lại container. [Chèn ảnh chụp màn hình down/up và hai kết quả feedback đã che admin key] |
+| CI | Mở tab Checks của PR đích. | [Chèn ảnh chụp màn hình CI xanh trên PR] |
+
+So sánh `id`, `request_id`, `rating` và `created_at` của bản ghi trước và
+sau khi tạo lại container. Kết quả C3 đã ghi nhận `id=2`,
+`request_id=57cbe7abc21d`, `rating=1` và
+`created_at=2026-12-10T12:39:24.282463` ở cả hai lần truy vấn. Khi kiểm tra
+fresh clone, điền các giá trị thực tế từ lần chạy mới.
+
+### Output của lượt kiểm tra hiện tại (2026-12-10)
+
+Lần chạy này dùng thư mục gốc `D:\2 - GitHub\python_service`, nơi checkout
+đặt `compose.yaml` và `scripts/check_lab9.py`. Đã tạo `.env` từ
+`.env.example` với admin key ngẫu nhiên và xác nhận Git bỏ qua file này.
+Python ban đầu báo thiếu `yaml`. Sau khi cài `PyYAML==6.0.2` vào
+`.venv` và kích hoạt môi trường, checker đạt **19 OK, 0 to fix**.
+
+Docker CLI không khả dụng trong phiên PowerShell. Kiểm tra vị trí cài mặc
+định và tiến trình Docker Desktop cũng không tìm thấy. Build và kiểm tra
+container bị chặn. Hai cổng localhost đều từ chối kết nối. Bài test
+chat, feedback và persistence qua `docker compose down` / `docker compose up -d`
+chưa được thực hiện trong lần chạy này.
+
+```text
+> python scripts/check_lab9.py
+[ OK ] Dockerfile exists
+[ OK ] starts FROM a slim Python image
+[ OK ] copies requirements.txt BEFORE the code (layer cache)
+[ OK ] installs dependencies without cache
+[ OK ] does not run as root
+[ OK ] server listens on 0.0.0.0:8000
+[ OK ] no secret in the Dockerfile
+[ OK ] .dockerignore excludes .env
+[ OK ] .dockerignore excludes .venv
+[ OK ] .dockerignore excludes *.db
+[ OK ] compose has an 'api' service
+[ OK ] compose has a 'ui' service
+[ OK ] ui talks to http://api:8000
+[ OK ] api reads secrets from .env
+[ OK ] database on a named volume
+[ OK ] CI runs on pull requests
+[ OK ] CI runs ruff
+[ OK ] CI runs pytest
+[ OK ] CI builds the Docker image
+
+19 OK, 0 to fix
+> docker compose up -d --build
+docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
+Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:2 char:183
++ ... ab9.py; Write-Output '> docker compose up -d --build'; docker compose ...
++                                                            ~~~~~~
+    + CategoryInfo          : ObjectNotFound: (docker:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+> docker compose ps
+docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
+Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:2 char:249
++ ... ose up -d --build; Write-Output '> docker compose ps'; docker compose ...
++                                                            ~~~~~~
+    + CategoryInfo          : ObjectNotFound: (docker:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+> curl.exe -sS --max-time 5 http://localhost:8000/health
+curl: (7) Failed to connect to localhost:8000 after 2 ms: Could not connect to server
+> curl.exe -sS --max-time 5 -o NUL -w "HTTP %{http_code}\n" http://localhost:8501
+curl: (7) Failed to connect to localhost:8501 after 15 ms: Could not connect to server
+HTTP 000
+```
