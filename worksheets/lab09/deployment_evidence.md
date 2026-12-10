@@ -3,10 +3,10 @@
 | Item | Evidence (link / screenshot / command output) |
 |---|---|
 | `docker compose up --build` works on a teammate's laptop | |
-| `docker compose ps` shows api healthy | |
-| UI answers a question inside containers | |
+| `docker compose ps` shows api healthy | API container is healthy; UI container is running. See C3 verification below. |
+| UI answers a question inside containers | The UI answered “I lost my student card” and displayed “Thanks for your feedback!” after submitting Helpful feedback. See C3 verification below. |
 | CI green on the last PR | |
-| image tags used for this release (e.g. 0.9) | `study-assistant-api:0.9` |
+| image tags used for this release (e.g. 0.9) | `study-assistant-api:0.9`, `study-assistant-ui:0.9` |
 | where the secrets live (not in the repo!) | File `.env` ở máy local (đã loại trừ khỏi Git và Docker image qua `.gitignore` và `.dockerignore`; truyền vào container qua `--env-file .env`) |
 | (if deployed) public / staging URL | |
 | Standalone API container healthy & endpoints verified (C1–C2) | <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/8abef594-840b-47f1-8349-e5e25b12ecf8" />
@@ -95,51 +95,84 @@ after stopping the API and starting a new app against the same database file.
 This checks the UI/API flow on the host; it does not prove Docker networking
 or named-volume persistence.
 
-### Docker verification procedure (PowerShell)
+### Docker verification results (2026-12-10)
 
-Container verification is **pending**: Docker CLI was not available in the
-development shell during the checks above. Replace this status with actual
-command output/screenshots after running the steps below with Docker Desktop.
+#### 1. Build, startup and health checks
 
-Create `.env` only if it does not exist. Set a non-empty local `API_ADMIN_KEY`
-in that file and keep `LLM_PROVIDER=stub` for this offline check. Do not include
-the key in evidence.
+Commands executed from the repository root:
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-# Edit .env locally to set API_ADMIN_KEY before starting the containers.
 docker compose config --quiet
 docker compose up -d --build --wait
 docker compose ps
 Invoke-RestMethod http://localhost:8000/health
-Invoke-WebRequest -UseBasicParsing http://localhost:8501/_stcore/health
+(Invoke-WebRequest -UseBasicParsing http://localhost:8501/_stcore/health).StatusCode
 ```
 
-Open `http://localhost:8501`, ask **I lost my student card**, and press
-**Helpful**. Save a screenshot of the answer and confirmation. Read back the
-feedback through the admin endpoint without printing the admin key:
+Both images built successfully:
+
+- `study-assistant-api:0.9`
+- `study-assistant-ui:0.9`
+
+Compose created the application network and the named volume
+`python_service_assistant-data`. The API container was healthy,
+and the UI container was running.
+
+The API health endpoint returned:
+
+```text
+status version
+------ -------
+ok     1.0.0
+```
+
+The Streamlit health endpoint returned:
+
+```text
+200
+```
+
+![Compose startup and health checks](../../docs/lab09/evidence/c3-compose-health.png)
+
+#### 2. UI answer and feedback submission
+
+The UI was opened at `http://localhost:8501`. Selecting
+“I lost my student card” returned student card replacement
+instructions with source `S26#3`.
+
+After clicking Helpful, the UI displayed:
+“Thanks for your feedback!”
+
+![UI answer and feedback confirmation](../../docs/lab09/evidence/c3-ui-feedback.png)
+
+#### 3. Feedback persistence after Compose down/up
+
+The saved feedback was read through the authenticated
+`GET /v1/feedback` endpoint. Containers were then removed
+and recreated using:
 
 ```powershell
-$readFeedback = 'import os, urllib.request; req = urllib.request.Request("http://127.0.0.1:8000/v1/feedback", headers={"X-API-Key": os.environ["API_ADMIN_KEY"]}); print(urllib.request.urlopen(req).read().decode())'
-$before = $readFeedback | docker compose exec -T api python - | ConvertFrom-Json
-$saved = @($before | Where-Object rating -eq 1 | Sort-Object id -Descending)[0]
-if ($null -eq $saved) { throw 'No Helpful feedback found; submit feedback in the UI first.' }
-$saved | Format-List id, request_id, rating, created_at
-
-# Keep the named volume: use down without -v.
 docker compose down
 docker compose up -d --wait
 docker compose ps
-
-$after = $readFeedback | docker compose exec -T api python - | ConvertFrom-Json
-$persisted = @($after | Where-Object {
-    $_.id -eq $saved.id -and $_.request_id -eq $saved.request_id -and $_.rating -eq $saved.rating
-})
-if ($persisted.Count -ne 1) { throw 'Feedback was not retained after down/up.' }
-$persisted | Format-List id, request_id, rating, created_at
 ```
 
-Capture API `healthy`, UI `running`, the UI answer/feedback confirmation, and
-the same feedback `id`/`request_id`/`rating` before and after `down`/`up`.
-Do not use `docker compose down -v` for this check. Fresh-clone verification on
-a teammate's laptop and CI evidence remain separate team tasks.
+The named volume was retained; `down -v` was not used.
+
+![Compose container recreation](../../docs/lab09/evidence/c3-compose-restart.png)
+
+After startup, feedback was queried again and compared by
+`id`, `request_id` and `rating`.
+
+| Field | Before down/up | After down/up |
+|---|---|---|
+| id | 2 | 2 |
+| request_id | `57cbe7abc21d` | `57cbe7abc21d` |
+| rating | 1 | 1 |
+| created_at | `2026-12-10T12:39:24.282463` | `2026-12-10T12:39:24.282463` |
+
+The comparison returned exactly one matching record. The feedback
+remained available after the containers were recreated, confirming
+persistence across Compose down/up with the named volume retained.
+
+![Feedback retained after container recreation](../../docs/lab09/evidence/c3-feedback-persistence.png)
