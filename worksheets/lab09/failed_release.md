@@ -1,18 +1,31 @@
-# Lab 9 homework — simulate a failed release
+# Lab 9 H1 — Simulate a failed release
 
-1. Create a branch `test/failed-release`.
-2. Break something on purpose (choose one):
-   - change an expected value in a test so it fails, or
-   - put a wrong type in `.env.example` and a test that loads it, or
-   - add a ruff error (an unused import).
-3. Open a pull request. Watch GitHub Actions.
+Branch: `test/failed-release` → `main`
 
-| Question | Your answer |
+Pull request: https://github.com/csc10014-team01/python_service/pull/49
+
+I changed the expected value of `settings.max_credits` from `30` to `31` in `tests/test_config.py::test_defaults_work_without_api_key`. The application still returned the correct default of 30.
+
+| Question | Answer |
 |---|---|
-| Which job failed? At which step? | |
-| Paste the key error line from the log | |
-| Did the `docker` job run? Why / why not? | |
-| Could this change be merged with branch protection on? | |
-| How did you fix it (commit link)? | |
+| Which job failed and at which step? | Expected on GitHub Actions: job `test`, step **Run core tests**. [Confirm on the red run.] |
+| What was the key error? | Local reproduction: `AssertionError: assert 30 == 31`. [Confirm against the GitHub Actions log.] |
+| Did the Docker job run? | Expected to be skipped because `docker` declares `needs: test`. [Confirm on the red run.] |
+| Could the change be merged with branch protection enabled? | A rule requiring the `test` check to pass would block a regular merge while it fails. |
+| How was the failure fixed? | Reverted the test-only change, restoring the expected value to `30`. [Add fix commit URL.] |
 
-Screenshot of the red run and of the green run after the fix.
+## GitHub Actions evidence
+
+- **Red run**
+
+![CI đỏ](./ci-red.jpg)
+
+![Log lỗi — AssertionError: assert 30 == 31](./ci-red-log.jpg)
+
+- **Green run**
+
+![CI xanh](./ci-green.jpg)
+
+## Local verification
+
+The intentionally broken commit produced 1 failed test and 151 passing tests in the core suite. After restoring the assertion, all 152 core tests and all 18 Lab04 API tests passed.
